@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../daily_checklist/daily_checklist_view.dart';
 import 'shell_controller.dart';
 
 /// Main 4-tab Application Shell with [IndexedStack] and Material 3 [NavigationBar].
@@ -14,13 +15,7 @@ class ShellView extends GetView<ShellController> {
         () => IndexedStack(
           index: controller.currentIndex.value,
           children: <Widget>[
-            _TabPlaceholder(
-              title: 'Hôm nay',
-              icon: Icons.today,
-              subtitle:
-                  '${controller.trackingItems.length} hạng mục đang theo dõi',
-              isSeeding: controller.isSeeding.value,
-            ),
+            const DailyChecklistView(),
             _TabPlaceholder(
               title: 'Quản lý',
               icon: Icons.list_alt,

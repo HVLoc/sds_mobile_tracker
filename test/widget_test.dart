@@ -4,9 +4,12 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sdsmobile/core/services/secure_storage_service.dart';
 import 'package:sdsmobile/data/services/auth_service.dart';
 import 'package:sdsmobile/data/services/firestore_service.dart';
+import 'package:sdsmobile/data/services/jira_service.dart';
 import 'package:sdsmobile/data/services/notification_service.dart';
+import 'package:sdsmobile/data/services/telegram_service.dart';
 import 'package:sdsmobile/main.dart';
 import 'package:sdsmobile/modules/shell/shell_controller.dart';
 import 'package:sdsmobile/routes/app_routes.dart';
@@ -35,11 +38,14 @@ void main() {
       () => mockFirebaseAuth.authStateChanges(),
     ).thenAnswer((_) => const Stream<User?>.empty());
 
+    Get.put<SecureStorageService>(SecureStorageService());
     Get.put<AuthService>(AuthService(auth: mockFirebaseAuth));
     Get.put<FirestoreService>(FirestoreService(firestore: mockFirestore));
     Get.put<NotificationService>(
       NotificationService(localNotifications: mockLocalNotifications),
     );
+    Get.put<TelegramService>(TelegramService());
+    Get.put<JiraService>(JiraService());
   });
 
   tearDown(() {
