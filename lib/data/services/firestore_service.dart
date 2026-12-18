@@ -202,10 +202,13 @@ class FirestoreService extends GetxService {
     });
   }
 
-  /// Saves the user's schedule configuration.
+  /// Saves the user's schedule configuration using merge semantics so
+  /// immutable server fields such as `createdAt` are preserved.
   Future<void> saveScheduleConfig(String uid, ScheduleConfigModel config) {
     final docId = config.id.isNotEmpty ? config.id : _defaultConfigDocId;
-    return _scheduleConfigsRef(uid).doc(docId).set(config.toMap());
+    return _scheduleConfigsRef(
+      uid,
+    ).doc(docId).set(config.toMap(), SetOptions(merge: true));
   }
 
   /// Persists the device FCM token onto the user's profile document.

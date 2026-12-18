@@ -209,6 +209,43 @@ void main() {
     });
   });
 
+  group('FirestoreService.saveScheduleConfig', () {
+    test('saves schedule config with SetOptions(merge: true)', () async {
+      final configDoc = MockDocumentReference();
+      when(() => scheduleConfigsCollection.doc('default')).thenReturn(configDoc);
+      when(() => configDoc.set(any(), any())).thenAnswer((_) async {});
+
+      final config = ScheduleConfigModel(
+        workingDays: const [1, 2, 3, 4, 5],
+        holidays: const ['2026-12-25'],
+        morningReminderTime: '08:30',
+        eodReminderTime: '17:45',
+        weeklySummaryDay: DateTime.friday,
+        weeklySummaryTime: '16:00',
+        telegramEnabled: true,
+        telegramChatId: '-100999',
+        jiraEnabled: true,
+        jiraBaseUrl: 'https://sds.atlassian.net',
+        jiraEmail: 'lead@sds.vn',
+        jiraProjectKeys: const ['SDS'],
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await service.saveScheduleConfig(uid, config);
+
+      final captured = verify(
+        () => configDoc.set(captureAny(), captureAny()),
+      ).captured;
+      final payload = captured[0] as Map<String, dynamic>;
+      final options = captured[1] as SetOptions;
+      expect(payload['morningReminderTime'], '08:30');
+      expect(payload['holidays'], ['2026-12-25']);
+      expect(payload.containsKey('createdAt'), isTrue);
+      expect(options.merge, isTrue);
+    });
+  });
+
   group('FirestoreService streams', () {
     test(
       'watchTrackingItems sorts items client-side by sortOrder ascending',
