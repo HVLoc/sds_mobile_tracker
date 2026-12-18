@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../modules/auth/auth_controller.dart';
 import '../modules/auth/login_view.dart';
 import '../modules/daily_checklist/daily_checklist_controller.dart';
+import '../modules/items_manager/items_manager_controller.dart';
 import '../modules/shell/shell_controller.dart';
 import '../modules/shell/shell_view.dart';
 import 'app_routes.dart';
@@ -23,6 +24,7 @@ abstract final class AppPages {
       binding: BindingsBuilder<ShellController>(() {
         Get.lazyPut<ShellController>(() => ShellController());
         Get.lazyPut<DailyChecklistController>(() => DailyChecklistController());
+        Get.lazyPut<ItemsManagerController>(() => ItemsManagerController());
       }),
     ),
   ];
