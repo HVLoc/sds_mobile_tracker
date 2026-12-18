@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sdsmobile/core/utils/working_day_helper.dart';
+import 'package:sds_mobile_tracker/core/utils/working_day_helper.dart';
 
 void main() {
   const defaultWorkingDays = <int>[

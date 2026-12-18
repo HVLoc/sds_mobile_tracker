@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sdsmobile/core/services/secure_storage_service.dart';
-import 'package:sdsmobile/core/utils/report_formatter.dart';
-import 'package:sdsmobile/data/models/daily_update_log_model.dart';
-import 'package:sdsmobile/data/models/tracking_item_model.dart';
-import 'package:sdsmobile/data/services/jira_service.dart';
-import 'package:sdsmobile/data/services/telegram_service.dart';
+import 'package:sds_mobile_tracker/core/services/secure_storage_service.dart';
+import 'package:sds_mobile_tracker/core/utils/report_formatter.dart';
+import 'package:sds_mobile_tracker/data/models/daily_update_log_model.dart';
+import 'package:sds_mobile_tracker/data/models/tracking_item_model.dart';
+import 'package:sds_mobile_tracker/data/services/jira_service.dart';
+import 'package:sds_mobile_tracker/data/services/telegram_service.dart';
 
 class MockDio extends Mock implements Dio {}
 

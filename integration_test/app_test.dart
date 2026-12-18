@@ -6,19 +6,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sdsmobile/core/services/secure_storage_service.dart';
-import 'package:sdsmobile/data/models/daily_update_log_model.dart';
-import 'package:sdsmobile/data/models/project_model.dart';
-import 'package:sdsmobile/data/models/schedule_config_model.dart';
-import 'package:sdsmobile/data/models/tracking_item_model.dart';
-import 'package:sdsmobile/data/seed/default_seed_data.dart';
-import 'package:sdsmobile/data/services/auth_service.dart';
-import 'package:sdsmobile/data/services/firestore_service.dart';
-import 'package:sdsmobile/data/services/jira_service.dart';
-import 'package:sdsmobile/data/services/notification_service.dart';
-import 'package:sdsmobile/data/services/telegram_service.dart';
-import 'package:sdsmobile/main.dart' as app;
-import 'package:sdsmobile/routes/app_routes.dart';
+import 'package:sds_mobile_tracker/core/services/secure_storage_service.dart';
+import 'package:sds_mobile_tracker/data/models/daily_update_log_model.dart';
+import 'package:sds_mobile_tracker/data/models/project_model.dart';
+import 'package:sds_mobile_tracker/data/models/schedule_config_model.dart';
+import 'package:sds_mobile_tracker/data/models/tracking_item_model.dart';
+import 'package:sds_mobile_tracker/data/seed/default_seed_data.dart';
+import 'package:sds_mobile_tracker/data/services/auth_service.dart';
+import 'package:sds_mobile_tracker/data/services/firestore_service.dart';
+import 'package:sds_mobile_tracker/data/services/jira_service.dart';
+import 'package:sds_mobile_tracker/data/services/notification_service.dart';
+import 'package:sds_mobile_tracker/data/services/telegram_service.dart';
+import 'package:sds_mobile_tracker/main.dart' as app;
+import 'package:sds_mobile_tracker/routes/app_routes.dart';
 
 class _MockAuthService extends GetxService with Mock implements AuthService {}
 

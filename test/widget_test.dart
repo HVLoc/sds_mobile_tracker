@@ -4,15 +4,15 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sdsmobile/core/services/secure_storage_service.dart';
-import 'package:sdsmobile/data/services/auth_service.dart';
-import 'package:sdsmobile/data/services/firestore_service.dart';
-import 'package:sdsmobile/data/services/jira_service.dart';
-import 'package:sdsmobile/data/services/notification_service.dart';
-import 'package:sdsmobile/data/services/telegram_service.dart';
-import 'package:sdsmobile/main.dart';
-import 'package:sdsmobile/modules/shell/shell_controller.dart';
-import 'package:sdsmobile/routes/app_routes.dart';
+import 'package:sds_mobile_tracker/core/services/secure_storage_service.dart';
+import 'package:sds_mobile_tracker/data/services/auth_service.dart';
+import 'package:sds_mobile_tracker/data/services/firestore_service.dart';
+import 'package:sds_mobile_tracker/data/services/jira_service.dart';
+import 'package:sds_mobile_tracker/data/services/notification_service.dart';
+import 'package:sds_mobile_tracker/data/services/telegram_service.dart';
+import 'package:sds_mobile_tracker/main.dart';
+import 'package:sds_mobile_tracker/modules/shell/shell_controller.dart';
+import 'package:sds_mobile_tracker/routes/app_routes.dart';
 
 class _MockFirebaseAuth extends Mock implements FirebaseAuth {}
 

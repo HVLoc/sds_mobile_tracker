@@ -5,18 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sdsmobile/core/constants/app_constants.dart';
-import 'package:sdsmobile/core/services/secure_storage_service.dart';
-import 'package:sdsmobile/core/theme/app_theme.dart';
-import 'package:sdsmobile/data/models/daily_update_log_model.dart';
-import 'package:sdsmobile/data/models/project_model.dart';
-import 'package:sdsmobile/data/models/schedule_config_model.dart';
-import 'package:sdsmobile/data/models/tracking_item_model.dart';
-import 'package:sdsmobile/data/services/firestore_service.dart';
-import 'package:sdsmobile/data/services/telegram_service.dart';
-import 'package:sdsmobile/modules/shell/shell_controller.dart';
-import 'package:sdsmobile/modules/weekly_summary/weekly_summary_controller.dart';
-import 'package:sdsmobile/modules/weekly_summary/weekly_summary_view.dart';
+import 'package:sds_mobile_tracker/core/constants/app_constants.dart';
+import 'package:sds_mobile_tracker/core/services/secure_storage_service.dart';
+import 'package:sds_mobile_tracker/core/theme/app_theme.dart';
+import 'package:sds_mobile_tracker/data/models/daily_update_log_model.dart';
+import 'package:sds_mobile_tracker/data/models/project_model.dart';
+import 'package:sds_mobile_tracker/data/models/schedule_config_model.dart';
+import 'package:sds_mobile_tracker/data/models/tracking_item_model.dart';
+import 'package:sds_mobile_tracker/data/services/firestore_service.dart';
+import 'package:sds_mobile_tracker/data/services/telegram_service.dart';
+import 'package:sds_mobile_tracker/modules/shell/shell_controller.dart';
+import 'package:sds_mobile_tracker/modules/weekly_summary/weekly_summary_controller.dart';
+import 'package:sds_mobile_tracker/modules/weekly_summary/weekly_summary_view.dart';
 
 class _MockShellController extends GetxController
     with Mock

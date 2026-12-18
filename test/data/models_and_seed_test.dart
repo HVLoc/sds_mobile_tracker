@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sdsmobile/core/constants/app_constants.dart';
-import 'package:sdsmobile/data/models/daily_update_log_model.dart';
-import 'package:sdsmobile/data/models/jira_summary_model.dart';
-import 'package:sdsmobile/data/models/project_model.dart';
-import 'package:sdsmobile/data/models/schedule_config_model.dart';
-import 'package:sdsmobile/data/models/tracking_item_model.dart';
-import 'package:sdsmobile/data/seed/default_seed_data.dart';
+import 'package:sds_mobile_tracker/core/constants/app_constants.dart';
+import 'package:sds_mobile_tracker/data/models/daily_update_log_model.dart';
+import 'package:sds_mobile_tracker/data/models/jira_summary_model.dart';
+import 'package:sds_mobile_tracker/data/models/project_model.dart';
+import 'package:sds_mobile_tracker/data/models/schedule_config_model.dart';
+import 'package:sds_mobile_tracker/data/models/tracking_item_model.dart';
+import 'package:sds_mobile_tracker/data/seed/default_seed_data.dart';
 
 void main() {
   final now = DateTime(2026, 12, 18, 9, 30);
