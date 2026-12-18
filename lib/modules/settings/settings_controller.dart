@@ -432,9 +432,19 @@ class SettingsController extends GetxController {
 
   /// Signs the current user out via [AuthService.signOut].
   Future<void> signOut() async {
+    lastErrorMessage.value = null;
     isSigningOut.value = true;
     try {
       await _authService.signOut();
+    } catch (e) {
+      lastErrorMessage.value = e.toString();
+      if (Get.overlayContext != null) {
+        Get.snackbar(
+          'Đăng xuất thất bại',
+          'Không thể đăng xuất. Vui lòng thử lại.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
     } finally {
       isSigningOut.value = false;
     }

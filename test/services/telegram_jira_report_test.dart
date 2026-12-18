@@ -329,6 +329,88 @@ void main() {
       expect(text, contains('Crash-free dropped to 98.7% on iOS 18'));
     });
 
+    test('formatTelegramAlert escapes Markdown characters in linkUrl, title, picName, and note', () {
+      final now = DateTime(2026, 12, 18, 9, 30);
+      final item = TrackingItemModel(
+        id: 'item_esc',
+        title: 'API_v2 *check* [prod]',
+        category: 'Vận hành & Chất lượng',
+        description: 'Desc',
+        picName: 'loc_dev',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final log = DailyUpdateLogModel(
+        id: 'item_esc_2026-12-18',
+        itemId: 'item_esc',
+        date: '2026-12-18',
+        status: TrafficLightStatus.red,
+        note: 'Error in `auth_service`',
+        linkUrl: 'https://example.com/my_path?a=1&b=foo_bar*baz[1]',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final text = ReportFormatter.formatTelegramAlert(item: item, log: log);
+
+      expect(text, contains(r'API\_v2 \*check\* \[prod]'));
+      expect(text, contains(r'loc\_dev'));
+      expect(text, contains(r'Error in \`auth\_service\`'));
+      expect(
+        text,
+        contains(r'https://example.com/my\_path?a=1&b=foo\_bar\*baz\[1]'),
+      );
+    });
+
+    test('formatWeeklyTelegram uses Telegram Markdown v1, escapes fields, and caps under 4096 chars', () {
+      final weekStart = DateTime(2026, 12, 14);
+      final weekEnd = DateTime(2026, 12, 18);
+      final items = <TrackingItemModel>[];
+      final logsByKey = <String, DailyUpdateLogModel>{};
+      final yellowRedEntries =
+          <({TrackingItemModel item, DailyUpdateLogModel log})>[];
+
+      for (var i = 0; i < 60; i++) {
+        final item = TrackingItemModel(
+          id: 'item_$i',
+          title: 'Item_${i}_*check* `[tag]',
+          category: 'Vận hành & Deadline',
+          description: 'Desc',
+          createdAt: weekStart,
+          updatedAt: weekStart,
+        );
+        final log = DailyUpdateLogModel(
+          id: 'item_${i}_2026-12-18',
+          itemId: 'item_$i',
+          date: '2026-12-18',
+          status: i == 0 ? TrafficLightStatus.red : TrafficLightStatus.green,
+          note: 'Note_$i ${'x' * 80}',
+          createdAt: weekEnd,
+          updatedAt: weekEnd,
+        );
+        items.add(item);
+        logsByKey[item.id] = log;
+        if (i == 0) {
+          yellowRedEntries.add((item: item, log: log));
+        }
+      }
+
+      final telegramReport = ReportFormatter.formatWeeklyTelegram(
+        weekStart: weekStart,
+        weekEnd: weekEnd,
+        overallCompliance: 92.5,
+        items: items,
+        latestOrAllLogsByKey: logsByKey,
+        yellowRedEntries: yellowRedEntries,
+      );
+
+      expect(telegramReport.length, lessThanOrEqualTo(4096));
+      expect(telegramReport, contains('*Báo cáo Tuần (2026-12-14 → 2026-12-18)*'));
+      expect(telegramReport, contains(r'Item\_0\_\*check\* \`\[tag]'));
+      expect(telegramReport, contains('... (đã rút gọn)'));
+      expect(telegramReport.contains('**'), isFalse);
+    });
+
     test('formatWeeklyMarkdown includes compliance %, Yellow/Red highlights, and item titles', () {
       final weekStart = DateTime(2026, 12, 14);
       final weekEnd = DateTime(2026, 12, 18);

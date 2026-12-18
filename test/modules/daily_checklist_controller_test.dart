@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:mocktail/mocktail.dart';
@@ -68,6 +69,7 @@ void main() {
       ),
     );
     registerFallbackValue(DateTime(2026, 12, 18));
+    registerFallbackValue(const ScheduleConfigModel());
   });
 
   late MockShellController mockShell;
@@ -145,10 +147,17 @@ void main() {
       () => mockFirestore.saveTrackingItem(any(), any()),
     ).thenAnswer((_) async {});
     when(
-      () => mockFirestore.watchLogsInRange(any(), any(), any()),
+      () => mockFirestore.watchLogsFrom(any(), any()),
     ).thenAnswer((_) => const Stream<List<DailyUpdateLogModel>>.empty());
     when(
       () => mockNotification.cancelTodayEodReminder(any()),
+    ).thenAnswer((_) async {});
+    when(
+      () => mockNotification.rescheduleWorkdayNotifications(
+        config: any(named: 'config'),
+        isTodayAllDone: any(named: 'isTodayAllDone'),
+        now: any(named: 'now'),
+      ),
     ).thenAnswer((_) async {});
   });
 
@@ -360,6 +369,146 @@ void main() {
             chatId: any(named: 'chatId'),
           ),
         );
+      },
+    );
+
+    test(
+      'rejects invalid linkUrl and note > 5000 chars',
+      () async {
+        final item = makeItem(id: 'item_1', title: 'Item 1');
+        mockShell.trackingItems.assignAll(<TrackingItemModel>[item]);
+        final controller = createController();
+
+        final badScheme = await controller.submitDailyUpdate(
+          item: item,
+          status: TrafficLightStatus.green,
+          note: 'Valid note',
+          linkUrl: 'ftp://example.com/file',
+        );
+        expect(badScheme, isFalse);
+
+        final tooLongLink = await controller.submitDailyUpdate(
+          item: item,
+          status: TrafficLightStatus.green,
+          note: 'Valid note',
+          linkUrl: 'https://example.com/${'a' * 2000}',
+        );
+        expect(tooLongLink, isFalse);
+
+        final tooLongNote = await controller.submitDailyUpdate(
+          item: item,
+          status: TrafficLightStatus.green,
+          note: 'n' * 5001,
+        );
+        expect(tooLongNote, isFalse);
+
+        verifyNever(() => mockFirestore.saveDailyLog(any(), any()));
+      },
+    );
+
+    test(
+      'survives MissingPluginException when cancelTodayEodReminder throws',
+      () async {
+        when(
+          () => mockNotification.cancelTodayEodReminder(any()),
+        ).thenThrow(MissingPluginException('no channel'));
+
+        final item = makeItem(id: 'item_1', title: 'Item 1');
+        mockShell.trackingItems.assignAll(<TrackingItemModel>[item]);
+        final controller = createController();
+
+        final result = await controller.submitDailyUpdate(
+          item: item,
+          status: TrafficLightStatus.green,
+          note: 'Đã chốt: Xong',
+        );
+
+        expect(result, isTrue);
+        verify(() => mockFirestore.saveDailyLog('uid_1', any())).called(1);
+      },
+    );
+
+    test(
+      'markUntilDoneCompleted cancels today EOD reminder when completing last pending item',
+      () async {
+        final item1 = makeItem(id: 'item_1', title: 'Item 1');
+        final item2 = makeItem(
+          id: 'item_2',
+          title: 'Until Done Item',
+          mode: TrackingMode.untilDone,
+        );
+        mockShell.trackingItems.assignAll(<TrackingItemModel>[item1, item2]);
+        final controller = createController();
+        controller.logs.assignAll(<DailyUpdateLogModel>[
+          makeLog(itemId: 'item_1', date: '2026-12-18'),
+        ]);
+
+        await controller.markUntilDoneCompleted(item2);
+
+        verify(() => mockFirestore.saveTrackingItem('uid_1', any())).called(1);
+        verify(
+          () => mockNotification.cancelTodayEodReminder(DateTime(2026, 12, 18)),
+        ).called(1);
+      },
+    );
+
+    test(
+      'reschedules workday notifications on initial logs load and scheduleConfig update, and handles day rollover',
+      () async {
+        var currentNow = today;
+        final item1 = makeItem(id: 'item_1', title: 'Item 1');
+        mockShell.trackingItems.assignAll(<TrackingItemModel>[item1]);
+
+        when(() => mockFirestore.watchLogsFrom('uid_1', any())).thenAnswer(
+          (_) => Stream<List<DailyUpdateLogModel>>.value(<DailyUpdateLogModel>[
+            makeLog(itemId: 'item_1', date: '2026-12-18'),
+          ]),
+        );
+
+        final controller = DailyChecklistController(
+          shellController: mockShell,
+          firestoreService: mockFirestore,
+          notificationService: mockNotification,
+          telegramService: mockTelegram,
+          jiraService: mockJira,
+          secureStorageService: mockSecureStorage,
+          nowProvider: () => currentNow,
+        );
+        controller.onInit();
+        await Future<void>.delayed(Duration.zero);
+
+        verify(
+          () => mockNotification.rescheduleWorkdayNotifications(
+            config: any(named: 'config'),
+            isTodayAllDone: true,
+            now: any(named: 'now'),
+          ),
+        ).called(1);
+
+        // Update scheduleConfig -> triggers reschedule
+        mockShell.scheduleConfig.value = const ScheduleConfigModel(
+          morningReminderTime: '08:30',
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        verify(
+          () => mockNotification.rescheduleWorkdayNotifications(
+            config: any(named: 'config'),
+            isTodayAllDone: true,
+            now: any(named: 'now'),
+          ),
+        ).called(1);
+
+        // Simulate midnight rollover to next day
+        currentNow = DateTime(2026, 12, 19, 8, 0);
+        controller.handleDayRolloverIfNeeded();
+        await Future<void>.delayed(Duration.zero);
+
+        verify(
+          () => mockFirestore.watchLogsFrom('uid_1', any()),
+        ).called(greaterThanOrEqualTo(2));
+
+        controller.onClose();
       },
     );
   });

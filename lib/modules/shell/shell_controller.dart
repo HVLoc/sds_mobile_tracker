@@ -45,6 +45,11 @@ class ShellController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final pendingRoute = _notificationService.consumePendingRoute();
+    if (pendingRoute != null && pendingRoute.isNotEmpty) {
+      handleNotificationRoute(pendingRoute);
+    }
+
     final initialUser = _authService.currentUser;
     currentUser.value = initialUser;
     if (initialUser != null) {

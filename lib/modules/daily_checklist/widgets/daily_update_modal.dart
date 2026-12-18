@@ -37,6 +37,7 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
   late final TextEditingController _linkController;
   bool _isSaving = false;
   bool _confirmingCompleteForever = false;
+  String? _submitErrorMessage;
 
   @override
   void initState() {
@@ -47,22 +48,33 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
         widget.initialNotePrefill ?? todayLog?.note ?? '';
     _noteController = TextEditingController(text: initialNote);
     _linkController = TextEditingController(text: todayLog?.linkUrl ?? '');
-    _noteController.addListener(_onNoteChanged);
+    _noteController.addListener(_onFieldChanged);
+    _linkController.addListener(_onFieldChanged);
   }
 
-  void _onNoteChanged() {
-    setState(() {});
+  void _onFieldChanged() {
+    setState(() {
+      _submitErrorMessage = null;
+    });
   }
 
   @override
   void dispose() {
-    _noteController.removeListener(_onNoteChanged);
+    _noteController.removeListener(_onFieldChanged);
+    _linkController.removeListener(_onFieldChanged);
     _noteController.dispose();
     _linkController.dispose();
     super.dispose();
   }
 
+  bool get _isNoteTooLong => _noteController.text.trim().length > 5000;
+
   bool get _isNoteValid => DailyUpdateLogModel.isValidNote(_noteController.text);
+
+  bool get _isLinkValid =>
+      DailyUpdateLogModel.isValidLinkUrl(_linkController.text);
+
+  bool get _canSave => _isNoteValid && _isLinkValid && !_isSaving;
 
   void _insertTemplate() {
     final current = _noteController.text.trim();
@@ -76,18 +88,34 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
   }
 
   Future<void> _handleSave() async {
-    if (!_isNoteValid || _isSaving) {
+    if (!_canSave) {
       return;
     }
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _submitErrorMessage = null;
+    });
     try {
       final success = await widget.onSubmit(
         status: _selectedStatus,
         note: _noteController.text,
         linkUrl: _linkController.text,
       );
-      if (success && mounted) {
+      if (!mounted) {
+        return;
+      }
+      if (success) {
         Navigator.of(context).pop(true);
+      } else {
+        setState(() {
+          _submitErrorMessage = 'Không thể lưu cập nhật. Vui lòng thử lại.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _submitErrorMessage = 'Không thể lưu cập nhật. Vui lòng thử lại.';
+        });
       }
     } finally {
       if (mounted) {
@@ -231,7 +259,9 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
               decoration: InputDecoration(
                 hintText: 'Đã chốt / Đang làm / Vướng mắc...',
                 errorText: _noteController.text.isNotEmpty && !_isNoteValid
-                    ? 'Ghi chú không được chỉ chứa khoảng trắng'
+                    ? (_isNoteTooLong
+                          ? 'Ghi chú tối đa 5000 ký tự'
+                          : 'Ghi chú không được chỉ chứa khoảng trắng')
                     : null,
               ),
             ),
@@ -239,10 +269,13 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
             TextField(
               controller: _linkController,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Link tham chiếu (Tùy chọn)',
                 hintText: 'https://...',
-                prefixIcon: Icon(Icons.link),
+                prefixIcon: const Icon(Icons.link),
+                errorText: !_isLinkValid
+                    ? 'Link phải bắt đầu bằng http:// hoặc https:// (tối đa 2000 ký tự)'
+                    : null,
               ),
             ),
             if (item.mode == TrackingMode.untilDone &&
@@ -301,8 +334,17 @@ class _DailyUpdateModalState extends State<DailyUpdateModal> {
                 ),
             ],
             const SizedBox(height: 16),
+            if (_submitErrorMessage != null) ...<Widget>[
+              Text(
+                _submitErrorMessage!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colorScheme.error,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             FilledButton.icon(
-              onPressed: _isNoteValid && !_isSaving ? _handleSave : null,
+              onPressed: _canSave ? _handleSave : null,
               icon: _isSaving
                   ? const SizedBox(
                       width: 18,

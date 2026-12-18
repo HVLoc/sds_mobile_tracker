@@ -218,6 +218,26 @@ class WeeklySummaryController extends GetxController {
     );
   }
 
+  /// Builds the Telegram Markdown v1 weekly report for the selected week.
+  String buildTelegramReport() {
+    final summaries = itemSummaries;
+    final latestLogsByItemId = <String, DailyUpdateLogModel>{};
+    for (final summary in summaries) {
+      if (summary.logs.isNotEmpty) {
+        latestLogsByItemId[summary.item.id] = summary.logs.last;
+      }
+    }
+
+    return ReportFormatter.formatWeeklyTelegram(
+      weekStart: selectedWeekMonday.value,
+      weekEnd: selectedWeekSunday,
+      overallCompliance: overallCompliance,
+      items: summaries.map((summary) => summary.item).toList(),
+      latestOrAllLogsByKey: latestLogsByItemId,
+      yellowRedEntries: yellowRedHighlights,
+    );
+  }
+
   /// Copies the generated Markdown weekly report to the system clipboard and
   /// displays user feedback.
   Future<void> copyMarkdownReport() async {
@@ -265,11 +285,11 @@ class WeeklySummaryController extends GetxController {
 
     isSendingTelegram.value = true;
     try {
-      final markdown = buildMarkdownReport();
+      final telegramText = buildTelegramReport();
       final sent = await _telegramService.sendMessage(
         botToken: botToken,
         chatId: chatId,
-        markdownText: markdown,
+        markdownText: telegramText,
       );
       if (sent) {
         _feedbackHandler(

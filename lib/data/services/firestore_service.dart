@@ -174,6 +174,27 @@ class FirestoreService extends GetxService {
         });
   }
 
+  /// Watches daily update logs from [startDateKey] onward (inclusive),
+  /// sorted client-side by `date` then `itemId`.
+  Stream<List<DailyUpdateLogModel>> watchLogsFrom(
+    String uid,
+    String startDateKey,
+  ) {
+    return _logsRef(uid)
+        .where('date', isGreaterThanOrEqualTo: startDateKey)
+        .snapshots()
+        .map((snapshot) {
+          final logs = snapshot.docs
+              .map((doc) => DailyUpdateLogModel.fromMap(doc.data(), doc.id))
+              .toList();
+          logs.sort((a, b) {
+            final dateCmp = a.date.compareTo(b.date);
+            return dateCmp != 0 ? dateCmp : a.itemId.compareTo(b.itemId);
+          });
+          return logs;
+        });
+  }
+
   /// Saves a daily update log after enforcing the Daily Update Gate note check.
   ///
   /// Throws [ArgumentError] if [log.note] is empty or whitespace-only.

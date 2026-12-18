@@ -56,8 +56,27 @@ class DailyUpdateLogModel {
   /// Builds the canonical document ID `${itemId}_$date`.
   static String buildId(String itemId, String date) => '${itemId}_$date';
 
-  /// Validates that [note] contains meaningful non-whitespace content.
-  static bool isValidNote(String note) => note.trim().isNotEmpty;
+  static final RegExp _httpUrlPattern = RegExp(r'^https?://.+');
+
+  /// Validates that [note] contains meaningful non-whitespace content within
+  /// the 5000-character Firestore limit.
+  static bool isValidNote(String note) {
+    final trimmed = note.trim();
+    return trimmed.isNotEmpty && trimmed.length <= 5000;
+  }
+
+  /// Validates that [linkUrl] is either empty/null or an `http://`/`https://`
+  /// URL up to 2000 characters (matching `firestore.rules`).
+  static bool isValidLinkUrl(String? linkUrl) {
+    if (linkUrl == null) {
+      return true;
+    }
+    final trimmed = linkUrl.trim();
+    if (trimmed.isEmpty) {
+      return true;
+    }
+    return trimmed.length <= 2000 && _httpUrlPattern.hasMatch(trimmed);
+  }
 
   /// Creates a [DailyUpdateLogModel] from Firestore or JSON map data.
   factory DailyUpdateLogModel.fromMap(Map<String, dynamic> map, String docId) {

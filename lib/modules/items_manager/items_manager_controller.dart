@@ -4,6 +4,7 @@ import '../../core/constants/app_constants.dart';
 import '../../data/models/project_model.dart';
 import '../../data/models/tracking_item_model.dart';
 import '../../data/services/firestore_service.dart';
+import '../daily_checklist/daily_checklist_controller.dart';
 import '../shell/shell_controller.dart';
 
 /// Controller for Tab 2: Managing Tracking Items (including Until-Done mode and
@@ -243,6 +244,11 @@ class ItemsManagerController extends GetxController {
       updatedAt: _nowProvider(),
     );
     await _firestoreService.saveTrackingItem(uid, updated);
+    if (Get.isRegistered<DailyChecklistController>()) {
+      await Get.find<DailyChecklistController>().checkAndCancelTodayEodReminder(
+        retiredItemId: updated.id,
+      );
+    }
   }
 
   /// Permanently completes an [TrackingMode.untilDone] item so it is retired
@@ -263,6 +269,11 @@ class ItemsManagerController extends GetxController {
       updatedAt: now,
     );
     await _firestoreService.saveTrackingItem(uid, updated);
+    if (Get.isRegistered<DailyChecklistController>()) {
+      await Get.find<DailyChecklistController>().checkAndCancelTodayEodReminder(
+        retiredItemId: updated.id,
+      );
+    }
   }
 
   /// Deletes a tracking item by [itemId].

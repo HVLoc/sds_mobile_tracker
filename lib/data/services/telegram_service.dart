@@ -38,6 +38,7 @@ class TelegramService extends GetxService {
     required String botToken,
     required String chatId,
     required String markdownText,
+    String? parseMode = 'Markdown',
   }) async {
     final cleanToken = botToken.trim();
     final cleanChatId = chatId.trim();
@@ -48,13 +49,14 @@ class TelegramService extends GetxService {
     }
 
     try {
+      final payload = <String, dynamic>{
+        'chat_id': cleanChatId,
+        'text': markdownText,
+        if (parseMode != null && parseMode.isNotEmpty) 'parse_mode': parseMode,
+      };
       final response = await _dio.post<dynamic>(
         'https://api.telegram.org/bot$cleanToken/sendMessage',
-        data: <String, dynamic>{
-          'chat_id': cleanChatId,
-          'text': markdownText,
-          'parse_mode': 'Markdown',
-        },
+        data: payload,
         options: Options(
           contentType: Headers.jsonContentType,
         ),

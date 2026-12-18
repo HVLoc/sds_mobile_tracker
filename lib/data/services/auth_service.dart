@@ -86,8 +86,12 @@ class AuthService extends GetxService {
   /// Signs out from Google Sign-In (mobile only) and Firebase Auth.
   Future<void> signOut() async {
     if (!kIsWeb) {
-      await _ensureGoogleInitialized();
-      await GoogleSignIn.instance.signOut();
+      try {
+        await _ensureGoogleInitialized();
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {
+        // Always proceed to Firebase Auth sign-out even if Google Sign-In fails.
+      }
     }
     await _auth.signOut();
   }

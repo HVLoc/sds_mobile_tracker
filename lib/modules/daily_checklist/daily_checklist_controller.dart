@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -37,7 +39,8 @@ class DailyChecklistDisplayItem {
 }
 
 /// Controller for Tab 1 (Daily Checklist, Daily Update Gate, and Jira Card).
-class DailyChecklistController extends GetxController {
+class DailyChecklistController extends GetxController
+    with WidgetsBindingObserver {
   DailyChecklistController({
     ShellController? shellController,
     FirestoreService? firestoreService,
@@ -77,6 +80,8 @@ class DailyChecklistController extends GetxController {
   final List<Worker> _workers = <Worker>[];
   String? _subscribedUid;
   bool _lastJiraEnabled = false;
+  bool _hasLoadedInitialLogs = false;
+  DateTime? _lastActiveDate;
 
   DateTime get today => WorkingDayHelper.dateOnly(_nowProvider());
 
@@ -120,6 +125,8 @@ class DailyChecklistController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    WidgetsBinding.instance.addObserver(this);
+    _lastActiveDate = today;
 
     _workers.addAll(<Worker>[
       ever<User?>(_shellController.currentUser, _onUserChanged),
@@ -130,6 +137,7 @@ class DailyChecklistController extends GetxController {
       ever<List<ProjectModel>>(_shellController.projects, (_) => _recompute()),
       ever<ScheduleConfigModel>(_shellController.scheduleConfig, (config) {
         _recompute();
+        _rescheduleNotifications();
         if (config.jiraEnabled && !_lastJiraEnabled) {
           refreshJiraSummary();
         } else if (!config.jiraEnabled) {
@@ -150,9 +158,33 @@ class DailyChecklistController extends GetxController {
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      handleDayRolloverIfNeeded();
+    }
+  }
+
+  /// Detects calendar day rollover on app resume, re-anchors the log stream,
+  /// recomputes checklist state, and reschedules workday notifications.
+  void handleDayRolloverIfNeeded() {
+    final currentDate = today;
+    if (_lastActiveDate == currentDate) {
+      return;
+    }
+    _lastActiveDate = currentDate;
+    final uid = _shellController.currentUser.value?.uid;
+    if (uid != null && uid.isNotEmpty) {
+      _subscribeLogsForUser(uid, forceResubscribe: true);
+    }
+    _recompute();
+    _rescheduleNotifications();
+  }
+
   void _onUserChanged(User? user) {
     if (user == null) {
       _subscribedUid = null;
+      _hasLoadedInitialLogs = false;
       _logsSub?.cancel();
       _logsSub = null;
       logs.clear();
@@ -161,22 +193,34 @@ class DailyChecklistController extends GetxController {
       return;
     }
 
-    if (_subscribedUid == user.uid) {
+    _subscribeLogsForUser(user.uid);
+  }
+
+  void _subscribeLogsForUser(String uid, {bool forceResubscribe = false}) {
+    if (!forceResubscribe && _subscribedUid == uid) {
       return;
     }
-    _subscribedUid = user.uid;
+    _subscribedUid = uid;
+    _hasLoadedInitialLogs = false;
     _logsSub?.cancel();
 
     final nowDate = today;
+    _lastActiveDate = nowDate;
     final startDate = nowDate.subtract(
       const Duration(days: AppConstants.maxCarryOverLookbackDays),
     );
     final startKey = WorkingDayHelper.formatDateKey(startDate);
-    final endKey = WorkingDayHelper.formatDateKey(nowDate);
 
-    _logsSub = _firestoreService
-        .watchLogsInRange(user.uid, startKey, endKey)
-        .listen(logs.assignAll);
+    _logsSub = _firestoreService.watchLogsFrom(uid, startKey).listen((
+      incomingLogs,
+    ) {
+      final isFirstLoad = !_hasLoadedInitialLogs;
+      _hasLoadedInitialLogs = true;
+      logs.assignAll(incomingLogs);
+      if (isFirstLoad) {
+        _rescheduleNotifications();
+      }
+    });
   }
 
   void _recompute() {
@@ -326,7 +370,8 @@ class DailyChecklistController extends GetxController {
     required String note,
     String? linkUrl,
   }) async {
-    if (!DailyUpdateLogModel.isValidNote(note)) {
+    if (!DailyUpdateLogModel.isValidNote(note) ||
+        !DailyUpdateLogModel.isValidLinkUrl(linkUrl)) {
       return false;
     }
 
@@ -369,21 +414,7 @@ class DailyChecklistController extends GetxController {
       await _firestoreService.saveDailyLog(uid, logToSave);
       _upsertLocalLog(logToSave);
 
-      final eligibleItems = _shellController.trackingItems.where(
-        (entry) =>
-            entry.isActive &&
-            !(entry.mode == TrackingMode.untilDone &&
-                entry.isCompletedPermanently),
-      );
-      final loggedTodayItemIds = logs
-          .where((log) => log.date == todayKey)
-          .map((log) => log.itemId)
-          .toSet();
-
-      if (eligibleItems.isNotEmpty &&
-          eligibleItems.every((entry) => loggedTodayItemIds.contains(entry.id))) {
-        await _notificationService.cancelTodayEodReminder(todayDate);
-      }
+      await checkAndCancelTodayEodReminder(referenceDate: todayDate);
 
       final config = _shellController.scheduleConfig.value;
       final isYellowOrRed =
@@ -413,12 +444,22 @@ class DailyChecklistController extends GetxController {
       }
 
       return true;
+    } catch (_) {
+      if (Get.overlayContext != null) {
+        Get.snackbar(
+          'Lỗi lưu cập nhật',
+          'Không thể lưu cập nhật. Vui lòng thử lại.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+      return false;
     } finally {
       isSubmitting.value = false;
     }
   }
 
-  /// Marks an `UNTIL_DONE` tracking item as permanently completed.
+  /// Marks an `UNTIL_DONE` tracking item as permanently completed and re-checks
+  /// whether today's EOD reminder can now be cancelled.
   Future<void> markUntilDoneCompleted(TrackingItemModel item) async {
     final uid = _shellController.currentUser.value?.uid;
     if (uid == null || uid.isEmpty) {
@@ -432,6 +473,69 @@ class DailyChecklistController extends GetxController {
       updatedAt: now,
     );
     await _firestoreService.saveTrackingItem(uid, updatedItem);
+    await checkAndCancelTodayEodReminder(retiredItemId: updatedItem.id);
+  }
+
+  /// Returns `true` when there is at least one eligible item for today and all
+  /// eligible items have been logged for [referenceDate] (defaults to [today]).
+  bool isTodayAllDone({DateTime? referenceDate, String? retiredItemId}) {
+    final targetDate = WorkingDayHelper.dateOnly(referenceDate ?? _nowProvider());
+    final targetKey = WorkingDayHelper.formatDateKey(targetDate);
+    final eligibleItems = _shellController.trackingItems.where(
+      (entry) =>
+          entry.id != retiredItemId &&
+          entry.isActive &&
+          !(entry.mode == TrackingMode.untilDone &&
+              entry.isCompletedPermanently),
+    );
+    if (eligibleItems.isEmpty) {
+      return false;
+    }
+    final loggedTodayItemIds = logs
+        .where((log) => log.date == targetKey)
+        .map((log) => log.itemId)
+        .toSet();
+    return eligibleItems.every(
+      (entry) => loggedTodayItemIds.contains(entry.id),
+    );
+  }
+
+  /// Cancels today's EOD reminder when all remaining eligible items are logged.
+  Future<void> checkAndCancelTodayEodReminder({
+    DateTime? referenceDate,
+    String? retiredItemId,
+  }) async {
+    final targetDate = WorkingDayHelper.dateOnly(referenceDate ?? _nowProvider());
+    if (!isTodayAllDone(
+      referenceDate: targetDate,
+      retiredItemId: retiredItemId,
+    )) {
+      return;
+    }
+    try {
+      await _notificationService.cancelTodayEodReminder(targetDate);
+    } on MissingPluginException {
+      // Local notifications plugin may be unavailable in tests/unsupported targets.
+    } on UnimplementedError {
+      // Local notifications may be unsupported on current target.
+    }
+  }
+
+  Future<void> _rescheduleNotifications() async {
+    if (_subscribedUid == null) {
+      return;
+    }
+    try {
+      await _notificationService.rescheduleWorkdayNotifications(
+        config: _shellController.scheduleConfig.value,
+        isTodayAllDone: isTodayAllDone(),
+        now: _nowProvider(),
+      );
+    } on MissingPluginException {
+      // Local notifications plugin may be unavailable in tests/unsupported targets.
+    } on UnimplementedError {
+      // Local notifications scheduling may be unsupported on current target.
+    }
   }
 
   /// Loads Jira API token from secure storage and fetches Jira health summary
@@ -502,6 +606,7 @@ class DailyChecklistController extends GetxController {
 
   @override
   void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final worker in _workers) {
       worker.dispose();
     }

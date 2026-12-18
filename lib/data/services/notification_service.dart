@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:get/get.dart';
@@ -28,6 +29,14 @@ class NotificationService extends GetxService {
   final FlutterLocalNotificationsPlugin _localNotifications;
   final FirebaseMessaging? _firebaseMessaging;
   StreamSubscription<RemoteMessage>? _fcmTapSubscription;
+  String? _pendingRoute;
+
+  /// Returns and clears any cold-start notification route captured during [init].
+  String? consumePendingRoute() {
+    final route = _pendingRoute;
+    _pendingRoute = null;
+    return route;
+  }
 
   FirebaseMessaging? get _resolvedMessaging {
     if (_firebaseMessaging != null) {
@@ -71,17 +80,38 @@ class NotificationService extends GetxService {
       iOS: darwinSettings,
     );
 
-    await _localNotifications.initialize(
-      settings: initSettings,
-      onDidReceiveNotificationResponse: (NotificationResponse details) {
-        final payload = details.payload;
-        if (payload != null && payload.isNotEmpty) {
-          onRouteTap?.call(payload);
-        }
-      },
-    );
+    try {
+      await _localNotifications.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (NotificationResponse details) {
+          final payload = details.payload;
+          if (payload != null && payload.isNotEmpty) {
+            onRouteTap?.call(payload);
+          }
+        },
+      );
+
+      final launchDetails = await _localNotifications
+          .getNotificationAppLaunchDetails();
+      final launchPayload = launchDetails?.notificationResponse?.payload;
+      if ((launchDetails?.didNotificationLaunchApp ?? false) &&
+          launchPayload != null &&
+          launchPayload.isNotEmpty) {
+        _pendingRoute = launchPayload;
+      }
+    } on MissingPluginException {
+      // Local notifications plugin may be unavailable in tests/unsupported targets.
+    } on UnimplementedError {
+      // Local notifications may be unsupported on current target.
+    }
 
     try {
+      final initialMessage = await _resolvedMessaging?.getInitialMessage();
+      final initialRoute = initialMessage?.data['route'] as String?;
+      if (initialRoute != null && initialRoute.isNotEmpty) {
+        _pendingRoute ??= initialRoute;
+      }
+
       await _fcmTapSubscription?.cancel();
       _fcmTapSubscription = FirebaseMessaging.onMessageOpenedApp.listen((
         RemoteMessage message,
@@ -134,110 +164,122 @@ class NotificationService extends GetxService {
     required bool isTodayAllDone,
     DateTime? now,
   }) async {
-    await _localNotifications.cancelAll();
+    try {
+      await _localNotifications.cancelAll();
 
-    final referenceNow = now ?? DateTime.now();
-    final today = WorkingDayHelper.dateOnly(referenceNow);
+      final referenceNow = now ?? DateTime.now();
+      final today = WorkingDayHelper.dateOnly(referenceNow);
 
-    final upcomingWorkingDays = WorkingDayHelper.nextWorkingDaysSchedule(
-      from: today,
-      count: AppConstants.notificationLookaheadDays,
-      workingDays: config.workingDays,
-      holidays: config.holidays,
-    );
-
-    final morningTime = _parseTimeOfDay(
-      config.morningReminderTime,
-      fallbackHour: 9,
-      fallbackMinute: 0,
-    );
-    final eodTime = _parseTimeOfDay(
-      config.eodReminderTime,
-      fallbackHour: 17,
-      fallbackMinute: 30,
-    );
-    final weeklyTime = _parseTimeOfDay(
-      config.weeklySummaryTime,
-      fallbackHour: 15,
-      fallbackMinute: 0,
-    );
-
-    const details = NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDescription,
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-      iOS: DarwinNotificationDetails(),
-    );
-
-    for (final day in upcomingWorkingDays) {
-      final morningScheduled = _toTzDateTime(
-        day,
-        morningTime.hour,
-        morningTime.minute,
+      final upcomingWorkingDays = WorkingDayHelper.nextWorkingDaysSchedule(
+        from: today,
+        count: AppConstants.notificationLookaheadDays,
+        workingDays: config.workingDays,
+        holidays: config.holidays,
       );
-      if (morningScheduled.isAfter(referenceNow)) {
-        await _localNotifications.zonedSchedule(
-          id: morningNotificationIdForDate(day),
-          title: 'Kiểm tra checklist đầu ngày',
-          body: 'Xem các hạng mục cần theo dõi hôm nay.',
-          scheduledDate: morningScheduled,
-          notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: '/daily',
-        );
-      }
 
-      final skipTodayEod = day == today && isTodayAllDone;
-      if (!skipTodayEod) {
-        final eodScheduled = _toTzDateTime(
+      final morningTime = _parseTimeOfDay(
+        config.morningReminderTime,
+        fallbackHour: 9,
+        fallbackMinute: 0,
+      );
+      final eodTime = _parseTimeOfDay(
+        config.eodReminderTime,
+        fallbackHour: 17,
+        fallbackMinute: 30,
+      );
+      final weeklyTime = _parseTimeOfDay(
+        config.weeklySummaryTime,
+        fallbackHour: 15,
+        fallbackMinute: 0,
+      );
+
+      const details = NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelId,
+          _channelName,
+          channelDescription: _channelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(),
+      );
+
+      for (final day in upcomingWorkingDays) {
+        final morningScheduled = _toTzDateTime(
           day,
-          eodTime.hour,
-          eodTime.minute,
+          morningTime.hour,
+          morningTime.minute,
         );
-        if (eodScheduled.isAfter(referenceNow)) {
+        if (morningScheduled.isAfter(referenceNow)) {
           await _localNotifications.zonedSchedule(
-            id: eodNotificationIdForDate(day),
-            title: 'Nhắc cập nhật cuối ngày',
-            body: 'Cập nhật trạng thái & ghi chú trước khi kết thúc ngày.',
-            scheduledDate: eodScheduled,
+            id: morningNotificationIdForDate(day),
+            title: 'Kiểm tra checklist đầu ngày',
+            body: 'Xem các hạng mục cần theo dõi hôm nay.',
+            scheduledDate: morningScheduled,
             notificationDetails: details,
             androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
             payload: '/daily',
           );
         }
-      }
 
-      if (day.weekday == config.weeklySummaryDay) {
-        final weeklyScheduled = _toTzDateTime(
-          day,
-          weeklyTime.hour,
-          weeklyTime.minute,
-        );
-        if (weeklyScheduled.isAfter(referenceNow)) {
-          await _localNotifications.zonedSchedule(
-            id: weeklyNotificationIdForDate(day),
-            title: 'Tổng kết tuần',
-            body: 'Xem tỷ lệ tuân thủ và xuất báo cáo tuần.',
-            scheduledDate: weeklyScheduled,
-            notificationDetails: details,
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-            payload: '/weekly',
+        final skipTodayEod = day == today && isTodayAllDone;
+        if (!skipTodayEod) {
+          final eodScheduled = _toTzDateTime(
+            day,
+            eodTime.hour,
+            eodTime.minute,
           );
+          if (eodScheduled.isAfter(referenceNow)) {
+            await _localNotifications.zonedSchedule(
+              id: eodNotificationIdForDate(day),
+              title: 'Nhắc cập nhật cuối ngày',
+              body: 'Cập nhật trạng thái & ghi chú trước khi kết thúc ngày.',
+              scheduledDate: eodScheduled,
+              notificationDetails: details,
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              payload: '/daily',
+            );
+          }
+        }
+
+        if (day.weekday == config.weeklySummaryDay) {
+          final weeklyScheduled = _toTzDateTime(
+            day,
+            weeklyTime.hour,
+            weeklyTime.minute,
+          );
+          if (weeklyScheduled.isAfter(referenceNow)) {
+            await _localNotifications.zonedSchedule(
+              id: weeklyNotificationIdForDate(day),
+              title: 'Tổng kết tuần',
+              body: 'Xem tỷ lệ tuân thủ và xuất báo cáo tuần.',
+              scheduledDate: weeklyScheduled,
+              notificationDetails: details,
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              payload: '/weekly',
+            );
+          }
         }
       }
+    } on MissingPluginException {
+      // Local notifications plugin may be unavailable in tests/unsupported targets.
+    } on UnimplementedError {
+      // Local notifications scheduling may be unsupported on current target.
     }
   }
 
   /// Cancels only [today]'s scheduled EOD reminder using its deterministic ID.
   Future<void> cancelTodayEodReminder(DateTime today) async {
-    final normalized = WorkingDayHelper.dateOnly(today);
-    await _localNotifications.cancel(
-      id: eodNotificationIdForDate(normalized),
-    );
+    try {
+      final normalized = WorkingDayHelper.dateOnly(today);
+      await _localNotifications.cancel(
+        id: eodNotificationIdForDate(normalized),
+      );
+    } on MissingPluginException {
+      // Local notifications plugin may be unavailable in tests/unsupported targets.
+    } on UnimplementedError {
+      // Local notifications may be unsupported on current target.
+    }
   }
 
   /// Registers with FCM and returns the current registration ID/token, or
