@@ -244,11 +244,6 @@ class ItemsManagerController extends GetxController {
       updatedAt: _nowProvider(),
     );
     await _firestoreService.saveTrackingItem(uid, updated);
-    if (Get.isRegistered<DailyChecklistController>()) {
-      await Get.find<DailyChecklistController>().checkAndCancelTodayEodReminder(
-        retiredItemId: updated.id,
-      );
-    }
   }
 
   /// Permanently completes an [TrackingMode.untilDone] item so it is retired

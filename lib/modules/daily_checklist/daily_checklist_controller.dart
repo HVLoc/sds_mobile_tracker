@@ -130,10 +130,12 @@ class DailyChecklistController extends GetxController
 
     _workers.addAll(<Worker>[
       ever<User?>(_shellController.currentUser, _onUserChanged),
-      ever<List<TrackingItemModel>>(
-        _shellController.trackingItems,
-        (_) => _recompute(),
-      ),
+      ever<List<TrackingItemModel>>(_shellController.trackingItems, (_) {
+        _recompute();
+        if (_hasLoadedInitialLogs && _subscribedUid != null) {
+          _rescheduleNotifications();
+        }
+      }),
       ever<List<ProjectModel>>(_shellController.projects, (_) => _recompute()),
       ever<ScheduleConfigModel>(_shellController.scheduleConfig, (config) {
         _recompute();
