@@ -267,6 +267,8 @@ service cloud.firestore {
           'jiraBaseUrl', 'jiraEmail', 'jiraProjectKeys'
         ]) &&
         isValidList(data.workingDays, 7) &&
+        data.workingDays.hasOnly([1, 2, 3, 4, 5, 6, 7]) &&
+        data.workingDays.size() >= 1 &&
         isValidList(data.holidays, 366) &&
         isValidTimeHHMM(data.morningReminderTime) &&
         isValidTimeHHMM(data.eodReminderTime) &&
