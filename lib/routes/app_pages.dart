@@ -6,6 +6,7 @@ import '../modules/daily_checklist/daily_checklist_controller.dart';
 import '../modules/items_manager/items_manager_controller.dart';
 import '../modules/shell/shell_controller.dart';
 import '../modules/shell/shell_view.dart';
+import '../modules/weekly_summary/weekly_summary_controller.dart';
 import 'app_routes.dart';
 
 /// GetX route definitions and dependency bindings.
@@ -25,6 +26,7 @@ abstract final class AppPages {
         Get.lazyPut<ShellController>(() => ShellController());
         Get.lazyPut<DailyChecklistController>(() => DailyChecklistController());
         Get.lazyPut<ItemsManagerController>(() => ItemsManagerController());
+        Get.lazyPut<WeeklySummaryController>(() => WeeklySummaryController());
       }),
     ),
   ];
