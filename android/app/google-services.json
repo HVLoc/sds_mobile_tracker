@@ -12,7 +12,20 @@
           "package_name": "vn.lochv.sdsmobile"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "764726120682-2vjgtd9jsiimct6cvckcapiv844vvj1t.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "vn.lochv.sdsmobile",
+            "certificate_hash": "9e1c663469f380f6408bed39db3764b65cf10f13"
+          }
+        },
+        {
+          "client_id": "764726120682-fvv6bpke56cvv3p3ukjfslub74h8ako7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyChZh3c7mUS5qxlOFVZbHat9m8-Mcbj8H8"
@@ -20,7 +33,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "764726120682-fvv6bpke56cvv3p3ukjfslub74h8ako7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "764726120682-958qmo2btuo1j9eg2h49l4qc3j4e06v5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "vn.lochv.sdsmobile"
+              }
+            }
+          ]
         }
       }
     }

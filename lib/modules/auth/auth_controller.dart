@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../data/services/auth_service.dart';
 import '../../routes/app_routes.dart';
@@ -70,8 +71,11 @@ class AuthController extends GetxController {
       }
     } on FirebaseAuthException catch (e) {
       errorMessage.value = _mapFirebaseAuthError(e);
-    } catch (_) {
-      errorMessage.value = 'Đăng nhập Google thất bại. Vui lòng thử lại.';
+    } on GoogleSignInException catch (e) {
+      errorMessage.value =
+          'Đăng nhập Google thất bại (${e.code.name}): ${e.description ?? 'Vui lòng kiểm tra cấu hình OAuth / SHA-1 trên Firebase.'}';
+    } catch (e) {
+      errorMessage.value = 'Đăng nhập Google thất bại: $e';
     } finally {
       isLoading.value = false;
     }

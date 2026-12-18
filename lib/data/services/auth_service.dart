@@ -26,9 +26,14 @@ class AuthService extends GetxService {
     return this;
   }
 
+  static const String _googleServerClientId =
+      '764726120682-fvv6bpke56cvv3p3ukjfslub74h8ako7.apps.googleusercontent.com';
+
   Future<void> _ensureGoogleInitialized() async {
     if (!kIsWeb && !_googleInitialized) {
-      await GoogleSignIn.instance.initialize();
+      await GoogleSignIn.instance.initialize(
+        serverClientId: _googleServerClientId,
+      );
       _googleInitialized = true;
     }
   }
@@ -71,6 +76,11 @@ class AuthService extends GetxService {
     try {
       final googleUser = await GoogleSignIn.instance.authenticate();
       final googleAuth = googleUser.authentication;
+      if (googleAuth.idToken == null || googleAuth.idToken!.isEmpty) {
+        throw StateError(
+          'Không nhận được Google idToken. Vui lòng kiểm tra SHA-1 trong Firebase Console.',
+        );
+      }
       final credential = GoogleAuthProvider.credential(
         idToken: googleAuth.idToken,
       );

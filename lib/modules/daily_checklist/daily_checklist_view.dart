@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
-import '../../core/constants/app_constants.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/daily_update_log_model.dart';
 import '../../data/models/jira_summary_model.dart';
@@ -71,7 +70,7 @@ class DailyChecklistView extends GetView<DailyChecklistController> {
       ),
       body: Obx(() {
         final today = controller.today;
-        final formattedDate = DateFormat('EEEE, dd/MM/yyyy').format(today);
+        final formattedDate = _formatVietnameseDate(today);
         final total = controller.totalCount;
         final done = controller.doneCount;
         final compliance = controller.weeklyCompliance.value;
@@ -182,6 +181,22 @@ class DailyChecklistView extends GetView<DailyChecklistController> {
     );
   }
 
+  static String _formatVietnameseDate(DateTime date) {
+    const weekdayNames = <int, String>{
+      DateTime.monday: 'Thứ Hai',
+      DateTime.tuesday: 'Thứ Ba',
+      DateTime.wednesday: 'Thứ Tư',
+      DateTime.thursday: 'Thứ Năm',
+      DateTime.friday: 'Thứ Sáu',
+      DateTime.saturday: 'Thứ Bảy',
+      DateTime.sunday: 'Chủ Nhật',
+    };
+    final dayName = weekdayNames[date.weekday] ?? '';
+    final dd = date.day.toString().padLeft(2, '0');
+    final mm = date.month.toString().padLeft(2, '0');
+    return '$dayName, $dd/$mm/${date.year}';
+  }
+
   Widget _buildItemCard(
     BuildContext context,
     DailyChecklistDisplayItem displayItem,
@@ -233,12 +248,26 @@ class _HeaderSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final progress = totalCount == 0 ? 1.0 : (doneCount / totalCount);
 
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[AppTheme.brandPrimary, AppTheme.brandAccent],
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: AppTheme.brandPrimary.withValues(alpha: 0.22),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -251,13 +280,15 @@ class _HeaderSummaryCard extends StatelessWidget {
                       Text(
                         dateLabel,
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpacing.xs),
                       Text(
                         'Tiến độ hôm nay: $doneCount / $totalCount',
                         style: theme.textTheme.titleMedium?.copyWith(
+                          color: Colors.white,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -266,12 +297,15 @@ class _HeaderSummaryCard extends StatelessWidget {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.sm,
                   ),
                   decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.24),
+                    ),
                   ),
                   child: Column(
                     children: <Widget>[
@@ -279,13 +313,13 @@ class _HeaderSummaryCard extends StatelessWidget {
                         '${weeklyCompliance.toStringAsFixed(0)}%',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white,
                         ),
                       ),
                       Text(
                         'Tuân thủ tuần',
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.onPrimaryContainer,
+                          color: Colors.white.withValues(alpha: 0.9),
                         ),
                       ),
                     ],
@@ -293,12 +327,14 @@ class _HeaderSummaryCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
                 value: progress.clamp(0.0, 1.0),
                 minHeight: 8,
+                backgroundColor: Colors.white.withValues(alpha: 0.22),
+                valueColor: const AlwaysStoppedAnimation<Color>(Colors.white),
               ),
             ),
           ],

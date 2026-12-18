@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'auth_controller.dart';
 
 /// Material 3 authentication screen supporting Email/Password and Google Sign-In.
@@ -55,12 +56,40 @@ class _LoginViewState extends State<LoginView> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  Icon(
-                    Icons.checklist_rounded,
-                    size: 56,
-                    color: colorScheme.primary,
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            AppTheme.brandPrimary,
+                            AppTheme.brandAccent,
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: AppTheme.brandPrimary.withValues(
+                              alpha: 0.28,
+                            ),
+                            blurRadius: 16,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: const ExcludeSemantics(
+                        child: Icon(
+                          Icons.checklist_rounded,
+                          size: 38,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpacing.lg),
                   Text(
                     'SDS Mobile Tracker',
                     textAlign: TextAlign.center,
@@ -129,6 +158,7 @@ class _LoginViewState extends State<LoginView> {
                               ],
                               if (isRegister) ...<Widget>[
                                 TextFormField(
+                                  key: const ValueKey<String>('login_name'),
                                   controller: _nameController,
                                   enabled: !isLoading,
                                   textInputAction: TextInputAction.next,
@@ -140,6 +170,7 @@ class _LoginViewState extends State<LoginView> {
                                 const SizedBox(height: 12),
                               ],
                               TextFormField(
+                                key: const ValueKey<String>('login_email'),
                                 controller: _emailController,
                                 enabled: !isLoading,
                                 keyboardType: TextInputType.emailAddress,
@@ -159,6 +190,7 @@ class _LoginViewState extends State<LoginView> {
                               ),
                               const SizedBox(height: 12),
                               TextFormField(
+                                key: const ValueKey<String>('login_password'),
                                 controller: _passwordController,
                                 enabled: !isLoading,
                                 obscureText: _obscurePassword,
@@ -168,6 +200,9 @@ class _LoginViewState extends State<LoginView> {
                                   labelText: 'Mật khẩu',
                                   prefixIcon: const Icon(Icons.lock_outline),
                                   suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'Hiện mật khẩu'
+                                        : 'Ẩn mật khẩu',
                                     onPressed: () {
                                       setState(() {
                                         _obscurePassword = !_obscurePassword;
