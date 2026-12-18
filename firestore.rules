@@ -1,0 +1,337 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields:
+//   - uid: string (optional, must match userId if present, immutable)
+//   - email: string (optional, valid email, <= 254 chars)
+//   - displayName: string (optional, <= 100 chars)
+//   - fcmToken: string (optional, <= 512 chars)
+//   - createdAt: timestamp (optional, immutable on update)
+//   - updatedAt: timestamp (optional)
+//
+// Collection: users/{userId}/projects
+// Document ID: {projectId}
+// Fields:
+//   - id: string (required, 1..100 chars, matches projectId)
+//   - name: string (required, 1..100 chars)
+//   - code: string (required, 1..30 chars)
+//   - isActive: bool (required)
+//   - createdAt: timestamp (required, immutable on update)
+//
+// Collection: users/{userId}/tracking_items
+// Document ID: {itemId}
+// Fields:
+//   - id: string (required, 1..100 chars, matches itemId)
+//   - title: string (required, 1..200 chars)
+//   - category: string (required, one of the 5 allowed categories)
+//   - description: string (required, <= 2000 chars)
+//   - projectScope: string (required, 'ALL' | 'SPECIFIC')
+//   - projectId: string | null (optional, 1..100 chars if non-null)
+//   - mode: string (required, 'RECURRING_DAILY' | 'UNTIL_DONE')
+//   - isCompletedPermanently: bool (required)
+//   - completedAt: timestamp | null (optional)
+//   - integrationKey: string | null (optional, <= 50 chars if non-null)
+//   - picName: string | null (optional, <= 100 chars if non-null)
+//   - isActive: bool (required)
+//   - isDefault: bool (required)
+//   - sortOrder: number (required, 0..10000)
+//   - createdAt: timestamp (required, immutable on update)
+//   - updatedAt: timestamp (required)
+//
+// Collection: users/{userId}/daily_update_logs
+// Document ID: {logId} (typically {itemId}_{yyyy-MM-dd})
+// Fields:
+//   - id: string (required, 1..150 chars, matches logId)
+//   - itemId: string (required, 1..100 chars)
+//   - date: string (required, YYYY-MM-DD)
+//   - status: string (required, 'GREEN' | 'YELLOW' | 'RED')
+//   - note: string (required, 1..5000 chars, non-whitespace)
+//   - linkUrl: string | null (optional, empty or http(s) URL <= 2000 chars)
+//   - lastNotifiedStatus: string | null (optional, 'GREEN' | 'YELLOW' | 'RED')
+//   - createdAt: timestamp (required, immutable on update)
+//   - updatedAt: timestamp (required)
+//
+// Collection: users/{userId}/schedule_configs
+// Document ID: {configId} (typically 'default')
+// Fields:
+//   - workingDays: list (required, <= 7 items)
+//   - holidays: list (required, <= 366 items)
+//   - morningReminderTime: string (required, HH:MM)
+//   - eodReminderTime: string (required, HH:MM)
+//   - weeklySummaryDay: number (required, 1..7)
+//   - weeklySummaryTime: string (required, HH:MM)
+//   - telegramEnabled: bool (required)
+//   - telegramChatId: string (required, <= 100 chars)
+//   - notifyOnYellowRed: bool (required)
+//   - jiraEnabled: bool (required)
+//   - jiraBaseUrl: string (required, empty or http(s) URL <= 500 chars)
+//   - jiraEmail: string (required, empty or valid email <= 254 chars)
+//   - jiraProjectKeys: list (required, <= 50 items)
+//   - createdAt: timestamp (optional, immutable on update)
+//   - updatedAt: timestamp (optional)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        !('uid' in resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] is timestamp;
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateKey(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    function isValidTimeHHMM(timeStr) {
+      return timeStr is string &&
+        timeStr.matches("^\\d{2}:\\d{2}$");
+    }
+
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'fcmToken', 'createdAt', 'updatedAt']) &&
+        isValidOptionalString('uid', 1, 128) &&
+        (!( 'email' in data ) || data.email == null || (isValidEmail(data.email) && data.email.size() <= 254)) &&
+        isValidOptionalString('displayName', 0, 100) &&
+        isValidOptionalString('fcmToken', 0, 512) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidProject(data, projectId) {
+      return hasOnlyAllowedFields(['id', 'name', 'code', 'isActive', 'createdAt']) &&
+        hasRequiredFields(['id', 'name', 'code', 'isActive', 'createdAt']) &&
+        validStringLength('id', 1, 100) &&
+        data.id == projectId &&
+        validStringLength('name', 1, 100) &&
+        validStringLength('code', 1, 30) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTrackingItem(data, itemId) {
+      let validCategories = [
+        'Vận hành & Deadline',
+        'Vận hành & Chất lượng',
+        'Dự án trọng điểm',
+        'Chất lượng & Kỹ thuật',
+        'Chuẩn hóa & AI'
+      ];
+      return hasOnlyAllowedFields([
+          'id', 'title', 'category', 'description', 'projectScope',
+          'projectId', 'mode', 'isCompletedPermanently', 'completedAt',
+          'integrationKey', 'picName', 'isActive', 'isDefault',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'title', 'category', 'description', 'projectScope',
+          'mode', 'isCompletedPermanently', 'isActive', 'isDefault',
+          'sortOrder', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('id', 1, 100) &&
+        data.id == itemId &&
+        validStringLength('title', 1, 200) &&
+        data.category in validCategories &&
+        validStringLength('description', 0, 2000) &&
+        data.projectScope in ['ALL', 'SPECIFIC'] &&
+        isValidOptionalString('projectId', 1, 100) &&
+        data.mode in ['RECURRING_DAILY', 'UNTIL_DONE'] &&
+        data.isCompletedPermanently is bool &&
+        isValidOptionalTimestamp('completedAt') &&
+        isValidOptionalString('integrationKey', 1, 50) &&
+        isValidOptionalString('picName', 0, 100) &&
+        data.isActive is bool &&
+        data.isDefault is bool &&
+        data.sortOrder is number &&
+        data.sortOrder >= 0 &&
+        data.sortOrder <= 10000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyUpdateLog(data, logId) {
+      let validStatuses = ['GREEN', 'YELLOW', 'RED'];
+      return hasOnlyAllowedFields([
+          'id', 'itemId', 'date', 'status', 'note',
+          'linkUrl', 'lastNotifiedStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'itemId', 'date', 'status', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('id', 1, 150) &&
+        data.id == logId &&
+        validStringLength('itemId', 1, 100) &&
+        isValidDateKey(data.date) &&
+        data.status in validStatuses &&
+        validStringLength('note', 1, 5000) &&
+        data.note.trim().size() > 0 &&
+        (!( 'linkUrl' in data ) || data.linkUrl == null || data.linkUrl == '' || (isValidUrl(data.linkUrl) && data.linkUrl.size() <= 2000)) &&
+        (!( 'lastNotifiedStatus' in data ) || data.lastNotifiedStatus == null || data.lastNotifiedStatus in validStatuses) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleConfig(data) {
+      return hasOnlyAllowedFields([
+          'workingDays', 'holidays', 'morningReminderTime', 'eodReminderTime',
+          'weeklySummaryDay', 'weeklySummaryTime', 'telegramEnabled',
+          'telegramChatId', 'notifyOnYellowRed', 'jiraEnabled',
+          'jiraBaseUrl', 'jiraEmail', 'jiraProjectKeys', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'workingDays', 'holidays', 'morningReminderTime', 'eodReminderTime',
+          'weeklySummaryDay', 'weeklySummaryTime', 'telegramEnabled',
+          'telegramChatId', 'notifyOnYellowRed', 'jiraEnabled',
+          'jiraBaseUrl', 'jiraEmail', 'jiraProjectKeys'
+        ]) &&
+        isValidList(data.workingDays, 7) &&
+        isValidList(data.holidays, 366) &&
+        isValidTimeHHMM(data.morningReminderTime) &&
+        isValidTimeHHMM(data.eodReminderTime) &&
+        data.weeklySummaryDay is number &&
+        data.weeklySummaryDay >= 1 &&
+        data.weeklySummaryDay <= 7 &&
+        isValidTimeHHMM(data.weeklySummaryTime) &&
+        data.telegramEnabled is bool &&
+        validStringLength('telegramChatId', 0, 100) &&
+        data.notifyOnYellowRed is bool &&
+        data.jiraEnabled is bool &&
+        (data.jiraBaseUrl == '' || (isValidUrl(data.jiraBaseUrl) && data.jiraBaseUrl.size() <= 500)) &&
+        (data.jiraEmail == '' || (isValidEmail(data.jiraEmail) && data.jiraEmail.size() <= 254)) &&
+        isValidList(data.jiraProjectKeys, 50) &&
+        isValidOptionalTimestamp('createdAt') &&
+        isValidOptionalTimestamp('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && uidUnchanged() && isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) && uidNotModified() &&
+        (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+        isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      match /projects/{projectId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidProject(request.resource.data, projectId);
+        allow update: if isOwner(userId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidProject(request.resource.data, projectId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /tracking_items/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidTrackingItem(request.resource.data, itemId);
+        allow update: if isOwner(userId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidTrackingItem(request.resource.data, itemId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /daily_update_logs/{logId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDailyUpdateLog(request.resource.data, logId);
+        allow update: if isOwner(userId) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+          isValidDailyUpdateLog(request.resource.data, logId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /schedule_configs/{configId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidScheduleConfig(request.resource.data);
+        allow update: if isOwner(userId) &&
+          (!('createdAt' in resource.data) || areImmutableFieldsUnchanged(['createdAt'])) &&
+          isValidScheduleConfig(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

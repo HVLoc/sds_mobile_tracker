@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "764726120682",
+    "project_id": "sdsmobile-b5062",
+    "storage_bucket": "sdsmobile-b5062.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:764726120682:android:475bdcbc0c3bc2a2714793",
+        "android_client_info": {
+          "package_name": "vn.lochv.sdsmobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyChZh3c7mUS5qxlOFVZbHat9m8-Mcbj8H8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
