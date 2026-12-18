@@ -99,6 +99,10 @@ class ShellController extends GetxController {
       isSeeding.value = false;
     }
 
+    if (_initializedUid != user.uid) {
+      return;
+    }
+
     _projectsSub = _firestoreService
         .watchProjects(user.uid)
         .listen(projects.assignAll);
@@ -117,9 +121,18 @@ class ShellController extends GetxController {
   Future<void> _registerNotificationsAndToken(String uid) async {
     try {
       await _notificationService.requestPermissions();
+      if (_initializedUid != uid) {
+        return;
+      }
       final token = await _notificationService.getFcmToken();
+      if (_initializedUid != uid) {
+        return;
+      }
       if (token != null && token.isNotEmpty) {
         await _firestoreService.saveFcmToken(uid, token);
+      }
+      if (_initializedUid != uid) {
+        return;
       }
       _tokenRefreshSub = _notificationService.onTokenRefresh.listen((
         String newToken,

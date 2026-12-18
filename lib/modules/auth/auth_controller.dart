@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 
@@ -46,7 +48,7 @@ class AuthController extends GetxController {
       } else {
         await _authService.signInWithEmail(trimmedEmail, password);
       }
-      await Get.offAllNamed<dynamic>(AppRoutes.shell);
+      unawaited(Get.offAllNamed<dynamic>(AppRoutes.shell));
     } on FirebaseAuthException catch (e) {
       errorMessage.value = _mapFirebaseAuthError(e);
     } catch (_) {
@@ -64,7 +66,7 @@ class AuthController extends GetxController {
     try {
       final credential = await _authService.signInWithGoogle();
       if (credential != null) {
-        await Get.offAllNamed<dynamic>(AppRoutes.shell);
+        unawaited(Get.offAllNamed<dynamic>(AppRoutes.shell));
       }
     } on FirebaseAuthException catch (e) {
       errorMessage.value = _mapFirebaseAuthError(e);
